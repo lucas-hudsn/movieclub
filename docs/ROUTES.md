@@ -29,8 +29,7 @@ All routes are defined in `app/routers/`. The app returns HTML (full pages or HT
 |--------|------|-------------|
 | GET | `/partials/search?q=...` | HTMX: search OMDB and return results fragment |
 | POST | `/cycles/{id}/submissions` | Submit a movie for the current cycle |
-| POST | `/submissions/{id}/lock` | Lock in your submission (prevent changes) |
-| POST | `/submissions/{id}/delete` | Remove your unlocked submission |
+| POST | `/submissions/{id}/delete` | Remove your submission |
 
 ## Cycles & Dashboard (`app/routers/cycles.py`)
 
@@ -44,8 +43,6 @@ All routes are defined in `app/routers/`. The app returns HTML (full pages or HT
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/admin/cycles/{id}/lock-submissions` | Lock submissions (requires min submissions) |
-| POST | `/admin/cycles/{id}/unlock-submissions` | Unlock submissions |
 | POST | `/admin/cycles/{id}/open-ranking` | Start ranking phase |
 | POST | `/admin/cycles/{id}/reopen-submissions` | Reopen submissions (clears all votes) |
 | POST | `/admin/cycles/{id}/close` | Close month, crown winner |

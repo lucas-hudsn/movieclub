@@ -22,10 +22,10 @@
     </table>
     {% endif %}
   {% elif locked_count == 0 %}
-    <p class="dim">nothing to vote on yet — films show up here once they're locked in.</p>
+    <p class="dim">nothing to vote on yet.</p>
   {% else %}
     {% if pending_count > 0 %}
-    <p class="dim">{{ pending_count }} pick{{ 's' if pending_count != 1 }} still pending &mdash; they'll join the ballot when locked in.</p>
+    <p class="dim">{{ pending_count }} pick{{ 's' if pending_count != 1 }} still pending.</p>
     {% endif %}
     <p class="dim">best to worst. #1 gets the most points. move with &#9650;/&#9660;.</p>
     {% include "partials/ranking.html" %}

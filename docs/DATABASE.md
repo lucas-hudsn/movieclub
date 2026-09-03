@@ -43,7 +43,6 @@ All models are in `app/models.py` using SQLAlchemy 2.0 mapped types.
 | `status` | enum | `submitting` / `ranking` / `closed` |
 | `winner_submission_id` | integer FK → submissions | Set when closed |
 | `loser_submission_id` | integer FK → submissions | First loser (for eviction) |
-| `submissions_locked` | boolean | Admin can lock to prevent edits |
 
 Unique constraint: `(team_id, period)`.
 
@@ -60,7 +59,6 @@ Unique constraint: `(team_id, period)`.
 | `poster_url` | text | Nullable |
 | `plot` | text | Nullable |
 | `created_at` | timestamptz | |
-| `locked_at` | timestamptz | Set when user locks their pick |
 
 Unique constraints: one submission per user per cycle, one movie per cycle.
 

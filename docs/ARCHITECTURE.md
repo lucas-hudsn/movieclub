@@ -50,7 +50,7 @@ Admins can go backwards at any point. The full state machine:
 
 | From | To | Trigger |
 |------|----|---------|
-| submitting | ranking | Admin locks submissions + starts ranking (or skips) |
+| submitting | ranking | Admin starts ranking (or skips) |
 | ranking | submitting | Admin reopens submissions |
 | ranking | closed | Admin closes month (or skips) |
 | closed | ranking | Admin goes back |

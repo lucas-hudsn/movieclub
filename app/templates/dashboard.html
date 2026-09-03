@@ -35,9 +35,6 @@
     </div>
     {% if cycle.status == CycleStatus.submitting %}
     <p class="dim">max {{ max_submissions }} submissions (min of 4 and team size)</p>
-    {% if submissions_locked %}
-    <p class="ok">submissions are locked</p>
-    {% endif %}
     {% endif %}
   </section>
 
@@ -61,15 +58,13 @@
   <section class="panel home-actions">
     {% if can_submit %}
     <h2>submit a film</h2>
-    <input type="text" name="q" placeholder="search the archive..." autocomplete="off"
+    <input type="text" name="q" placeholder="search the archive... (tip: title (year))" autocomplete="off"
            hx-get="/partials/search" hx-trigger="keyup changed delay:400ms" hx-target="#search-results">
     <div id="search-results"></div>
     {% elif banned_this_cycle and cycle.status == CycleStatus.submitting %}
     <p class="error">you lost last month, so you can rank but not submit this month.</p>
     {% elif cycle.status == CycleStatus.submitting and my_submission %}
     {% include "partials/my_pick.html" %}
-    {% elif cycle.status == CycleStatus.submitting and submissions_locked and not my_submission %}
-    <p class="dim">submissions are locked for this month.</p>
     {% endif %}
 
     {% if cycle.status == CycleStatus.ranking %}

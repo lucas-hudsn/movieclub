@@ -22,23 +22,23 @@ def _current_cycle(db: Session, user: User) -> Cycle | None:
     ).first()
 
 
-def _locked_submissions(db: Session, cycle_id: int) -> list[Submission]:
-    """Films that are locked in are votable; still-pending picks are hidden."""
+def _submitted_submissions(db: Session, cycle_id: int) -> list[Submission]:
+    """All submitted films are available for voting."""
     return db.scalars(
         select(Submission)
-        .where(Submission.cycle_id == cycle_id, Submission.locked_at.is_not(None))
+        .where(Submission.cycle_id == cycle_id)
         .order_by(Submission.created_at)
     ).all()
 
 
 def _ensure_ballot(db: Session, cycle: Cycle, user_id: int) -> list[Ranking]:
-    """Create default-order (inactive) rows for any locked films missing one."""
+    """Create default-order (inactive) rows for any submitted films missing one."""
     existing = db.scalars(
         select(Ranking).where(Ranking.cycle_id == cycle.id, Ranking.user_id == user_id)
     ).all()
     have = {r.submission_id for r in existing}
     next_pos = len(existing) + 1
-    for sub in _locked_submissions(db, cycle.id):
+    for sub in _submitted_submissions(db, cycle.id):
         if sub.id not in have:
             db.add(
                 Ranking(
@@ -82,7 +82,7 @@ def vote_page(
         raise HTTPException(status_code=303, headers={"Location": "/teams/onboard"})
     db.refresh(cycle)
 
-    locked = _locked_submissions(db, cycle.id)
+    submitted = _submitted_submissions(db, cycle.id)
     rankings = _ensure_ballot(db, cycle, user.id) if cycle.status != CycleStatus.closed else []
 
     results = []
@@ -100,7 +100,7 @@ def vote_page(
             "cycle_id": cycle.id,
             "rankings": rankings,
             "submitted": bool(rankings) and all(r.ballot_active for r in rankings),
-            "locked_count": len(locked),
+            "locked_count": len(submitted),
             "pending_count": _pending_count(db, cycle.id),
             "results": results,
             "winner": winner,
@@ -110,13 +110,7 @@ def vote_page(
 
 
 def _pending_count(db: Session, cycle_id: int) -> int:
-    from sqlalchemy import func
-
-    return db.scalar(
-        select(func.count())
-        .select_from(Submission)
-        .where(Submission.cycle_id == cycle_id, Submission.locked_at.is_(None))
-    ) or 0
+    return 0
 
 
 @router.post("/cycles/{cycle_id}/ranking/{submission_id}/move")

@@ -87,7 +87,7 @@ def test_htmx_submission_redirects_via_hx_header(client, db, omdb_mock):
     assert "you already submitted" in resp.text
 
 
-def test_remove_and_lock_in_submission(client, db, omdb_mock):
+def test_remove_submission(client, db, omdb_mock):
     from app.models import Submission
 
     register(client, "admin@x.io", "Admin")
@@ -99,38 +99,24 @@ def test_remove_and_lock_in_submission(client, db, omdb_mock):
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"}).status_code == 303
     sub = db.scalars(select(Submission)).first()
 
-    # a member joins but hasn't picked yet; admin's pick is unlocked, so removable
+    # member cannot remove someone else's submission
     code = team_invite_code(db)
     register(client, "member@x.io", "Member")
     join_team(client, code)
-
-    # member cannot remove someone else's submission
     assert client.post(f"/submissions/{sub.id}/delete").status_code == 404
 
+    # admin can remove their own submission
     client.post("/login", data={"email": "admin@x.io", "password": "hunter2222"})
     resp = client.post(f"/submissions/{sub.id}/delete", headers={"HX-Request": "true"})
     assert resp.status_code == 204
     assert resp.headers["hx-redirect"] == "/"
     assert db.scalars(select(Submission)).first() is None
 
-    # re-pick and lock in: removal blocked even though others haven't picked
+    # re-pick after removal
     client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"})
-    sub = db.scalars(select(Submission).where(Submission.user_id == 1)).first()
-    assert client.post(f"/submissions/{sub.id}/lock").status_code == 303
-    resp = client.post(
-        f"/submissions/{sub.id}/delete",
-        headers={"HX-Request": "true"},
-    )
-    assert resp.status_code == 200
-    assert "locked in" in resp.text
-    assert db.get(Submission, sub.id) is not None
+    assert db.scalars(select(Submission).where(Submission.user_id == 1)).first() is not None
 
-    # locking again is rejected
-    resp = client.post(f"/submissions/{sub.id}/lock", headers={"HX-Request": "true"})
-    assert resp.status_code == 200
-    assert "already locked in" in resp.text
-
-    # once ranking opens, everything stays blocked
+    # once ranking opens, removal is blocked
     client.post("/login", data={"email": "member@x.io", "password": "hunter2222"})
     client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0110912"})
     client.post("/login", data={"email": "admin@x.io", "password": "hunter2222"})
@@ -138,7 +124,6 @@ def test_remove_and_lock_in_submission(client, db, omdb_mock):
     client.post("/login", data={"email": "member@x.io", "password": "hunter2222"})
     member_sub = db.scalars(select(Submission).where(Submission.user_id == 2)).first()
     assert client.post(f"/submissions/{member_sub.id}/delete").status_code == 400
-    assert client.post(f"/submissions/{member_sub.id}/lock").status_code == 400
 
 
 def test_team_page_shows_banner_but_no_pick_controls(client, db, omdb_mock):
@@ -157,18 +142,12 @@ def test_team_page_shows_banner_but_no_pick_controls(client, db, omdb_mock):
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"}).status_code == 303
     sub = db.scalars(select(Submission).where(Submission.user_id == 1)).first()
 
-    # banner shows on the team page, but pick/lock/remove controls live only on the cycle page
+    # banner shows on the team page, but pick/remove controls live only on the cycle page
     team_page = client.get("/team").text
     assert "month-badge" in team_page
     assert "remove my film" not in team_page
-    assert "/lock" not in team_page
     cycle_page = client.get("/").text
     assert "remove my film" in cycle_page
-
-    # locked in: still nothing on the team page
-    assert client.post(f"/submissions/{sub.id}/lock").status_code == 303
-    team_page = client.get("/team").text
-    assert "locked in" not in team_page
 
 
 def test_open_ranking_after_visiting_vote_page(client, db, omdb_mock):
@@ -179,8 +158,6 @@ def test_open_ranking_after_visiting_vote_page(client, db, omdb_mock):
     assert client.get("/").status_code == 200
     cid = db.scalars(select(Cycle)).first().id
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"}).status_code == 303
-    sub = db.scalars(select(Submission)).first()
-    assert client.post(f"/submissions/{sub.id}/lock").status_code == 303
 
     code = team_invite_code(db)
     register(client, "member@x.io", "Member")
@@ -324,7 +301,6 @@ def test_skip_from_ranking_to_closed(client, db, omdb_mock):
     client.get("/")
     cid = db.scalars(select(Cycle)).first().id
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"}).status_code == 303
-    assert client.post(f"/submissions/{db.scalars(select(Submission).where(Submission.cycle_id == cid, Submission.user_id == 1)).first().id}/lock").status_code == 303
 
     code = team_invite_code(db)
     register(client, "member@x.io", "Member")
@@ -378,7 +354,6 @@ def test_back_from_ranking(client, db, omdb_mock):
     client.get("/")
     cid = db.scalars(select(Cycle)).first().id
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"}).status_code == 303
-    assert client.post(f"/submissions/{db.scalars(select(Submission).where(Submission.cycle_id == cid, Submission.user_id == 1)).first().id}/lock").status_code == 303
 
     code = team_invite_code(db)
     register(client, "member@x.io", "Member")
@@ -406,7 +381,6 @@ def test_back_from_closed(client, db, omdb_mock):
     join_team(client, code)
     assert client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0110912"}).status_code == 303
     client.post("/login", data={"email": "admin@x.io", "password": "hunter2222"})
-    assert client.post(f"/submissions/{db.scalars(select(Submission).where(Submission.cycle_id == cid, Submission.user_id == 1)).first().id}/lock").status_code == 303
     assert client.post(f"/admin/cycles/{cid}/open-ranking").status_code == 303
     assert client.post(f"/admin/cycles/{cid}/close").status_code == 303
 
@@ -465,16 +439,13 @@ def test_admin_actions_page(client, db, omdb_mock):
     resp = client.get("/admin/actions")
     assert resp.status_code == 200
     assert "admin actions" in resp.text
-    assert "lock submissions" in resp.text
     assert "admin@x.io" in resp.text
     assert "member@x.io" in resp.text
 
-    # submit and lock, then check that start ranking button appears
     client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0133093"})
     client.post("/login", data={"email": "member@x.io", "password": "hunter2222"})
     client.post(f"/cycles/{cid}/submissions", data={"imdb_id": "tt0110912"})
     client.post("/login", data={"email": "admin@x.io", "password": "hunter2222"})
-    client.post(f"/admin/cycles/{cid}/lock-submissions")
     resp = client.get("/admin/actions")
     assert "start ranking" in resp.text
 

@@ -84,7 +84,6 @@ class Cycle(Base):
     loser_submission_id: Mapped[int | None] = mapped_column(
         ForeignKey("submissions.id", use_alter=True), nullable=True
     )
-    submissions_locked: Mapped[bool] = mapped_column(Boolean, default=False)
 
     submissions: Mapped[list["Submission"]] = relationship(
         back_populates="cycle", foreign_keys="Submission.cycle_id"
@@ -110,7 +109,6 @@ class Submission(Base):
     poster_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     plot: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped["datetime"] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    locked_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     cycle: Mapped[Cycle] = relationship(back_populates="submissions", foreign_keys=[cycle_id])
     user: Mapped[User] = relationship(back_populates="submissions")

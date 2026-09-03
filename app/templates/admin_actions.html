@@ -11,18 +11,9 @@
 
   <div class="admin-actions">
     {% if cycle.status == CycleStatus.submitting %}
-    {% if cycle.submissions_locked %}
     <form method="post" action="/admin/cycles/{{ cycle.id }}/open-ranking">
       <button type="submit">start ranking</button>
     </form>
-    <form method="post" action="/admin/cycles/{{ cycle.id }}/unlock-submissions">
-      <button type="submit">unlock submissions</button>
-    </form>
-    {% else %}
-    <form method="post" action="/admin/cycles/{{ cycle.id }}/lock-submissions">
-      <button type="submit">lock submissions</button>
-    </form>
-    {% endif %}
     {% endif %}
 
     {% if cycle.status == CycleStatus.ranking %}
