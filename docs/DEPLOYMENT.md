@@ -9,13 +9,16 @@ The app is deployed on [FastAPI Cloud](https://fastapicloud.com) with a Supabase
 ```
 FastAPI Cloud (app)  ←→  Supabase Postgres (database)
        ↑
-   GitHub repo (auto-deploys on push)
+   uv run fastapi cloud deploy
 ```
 
 - **App**: `movieclub` on FastAPI Cloud, linked to this repo
 - **Database**: Supabase Postgres (connected via dashboard integration)
 - **Secrets**: `SECRET_KEY` and `OMDB_API_KEY` set via `fastapi cloud env set`
 - **Entrypoint**: declared in `pyproject.toml` as `app.main:app`
+
+Deploys are manual for now — CI deploy-on-merge is still on the roadmap, so pushing to
+GitHub does **not** ship anything by itself.
 
 ## Deploying
 
@@ -46,12 +49,13 @@ Because FastAPI Cloud runs old and new code side by side during rolling deploys:
 | Variable | Where to set | Description |
 |----------|-------------|-------------|
 | `DATABASE_URL` | FastAPI Cloud dashboard | Supabase connection string (auto-injected) |
-| `SECRET_KEY` | `fastapi cloud env set` | Session cookie signing key |
+| `SECRET_KEY` | `fastapi cloud env set` | Session cookie signing key (rotating it logs everyone out) |
 | `OMDB_API_KEY` | `fastapi cloud env set` | OMDB API key |
 
 ## Health checks
 
-The app exposes a basic health check. Supabase provides database health via its dashboard.
+The app does not expose a health endpoint; FastAPI Cloud reports deploy health in its
+dashboard, and Supabase provides database health in its own.
 
 ## Useful commands
 

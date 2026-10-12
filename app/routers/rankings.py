@@ -38,6 +38,7 @@ def _ensure_ballot(db: Session, cycle: Cycle, user_id: int) -> list[Ranking]:
     ).all()
     have = {r.submission_id for r in existing}
     next_pos = len(existing) + 1
+    added = False
     for sub in _submitted_submissions(db, cycle.id):
         if sub.id not in have:
             db.add(
@@ -50,6 +51,11 @@ def _ensure_ballot(db: Session, cycle: Cycle, user_id: int) -> list[Ranking]:
                 )
             )
             next_pos += 1
+            added = True
+    if added:
+        # a new film changes the ballot, so a locked-in vote must be re-submitted
+        for r in existing:
+            r.ballot_active = False
     db.commit()
     return _ballot(db, cycle.id, user_id)
 
@@ -101,16 +107,11 @@ def vote_page(
             "rankings": rankings,
             "submitted": bool(rankings) and all(r.ballot_active for r in rankings),
             "locked_count": len(submitted),
-            "pending_count": _pending_count(db, cycle.id),
             "results": results,
             "winner": winner,
             "CycleStatus": CycleStatus,
         },
     )
-
-
-def _pending_count(db: Session, cycle_id: int) -> int:
-    return 0
 
 
 @router.post("/cycles/{cycle_id}/ranking/{submission_id}/move")

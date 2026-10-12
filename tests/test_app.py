@@ -393,9 +393,12 @@ def test_back_from_closed(client, db, omdb_mock):
 
     assert client.post(f"/admin/cycles/{cid}/back").status_code == 303
     cycle = db.get(Cycle, cid)
-    assert cycle.status == CycleStatus.ranking
+    # the undo hands the month back in the pick phase, so anyone whose next-month
+    # pick was just deleted has a screen to pick on again
+    assert cycle.status == CycleStatus.submitting
     assert cycle.winner_submission_id is None
     assert cycle.loser_submission_id is None
+    assert db.scalars(select(Ranking).where(Ranking.cycle_id == cid)).all() == []
     assert db.scalars(select(Cycle).where(Cycle.period == next_cycle.period)).first() is None
 
 

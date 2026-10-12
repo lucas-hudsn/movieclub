@@ -4,9 +4,9 @@
 
 <span class="month-badge">{{ cycle.period|month }}</span>
 
-{% if cycle.status == CycleStatus.closed and winner %}
+{% if crowned_cycle and winner %}
 <section class="winner-banner">
-  <h2>monthly winner</h2>
+  <h2>monthly winner &mdash; {{ crowned_cycle.period|month }}</h2>
   <p class="win-title">{{ winner.title }} ({{ winner.year }})</p>
   <p class="dim">submitted by {{ winner.user.name }}</p>
   {% if losers %}

@@ -71,7 +71,7 @@ Unique constraints: one submission per user per cycle, one movie per cycle.
 | `user_id` | integer FK → users | |
 | `submission_id` | integer FK → submissions | |
 | `position` | integer | 1 = best |
-| `ballot_active` | boolean | True only after user moves anything |
+| `ballot_active` | boolean | True only after the user submits their ballot; moving a film or gaining a new one clears it |
 
 Unique constraint: `(cycle_id, user_id, submission_id)`.
 

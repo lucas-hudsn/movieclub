@@ -30,7 +30,8 @@
     {% endif %}
 
     {% if cycle.status in (CycleStatus.ranking, CycleStatus.closed) %}
-    <form method="post" action="/admin/cycles/{{ cycle.id }}/back">
+    <form method="post" action="/admin/cycles/{{ cycle.id }}/back"
+          {% if cycle.status == CycleStatus.closed %}onsubmit="return confirm('This deletes next month and its picks, undoes the winner, and reopens this month for picks. Go back?')"{% endif %}>
       <button type="submit" class="danger">go back</button>
     </form>
     {% endif %}
@@ -41,6 +42,29 @@
     </form>
     {% endif %}
   </div>
+
+  {% if cycle.status == CycleStatus.submitting %}
+  <h3>picks ({{ submissions_by_cycle[cycle.id]|length }})</h3>
+  <table class="ban-table">
+    <thead><tr><th>operator</th><th>film</th><th></th></tr></thead>
+    <tbody>
+    {% for s in submissions_by_cycle[cycle.id] %}
+      <tr>
+        <td>{{ s.user.name }}</td>
+        <td>{{ s.title }} <span class="dim">({{ s.year }})</span></td>
+        <td>
+          <form method="post" action="/admin/cycles/{{ cycle.id }}/submissions/{{ s.id }}/remove" class="inline"
+                onsubmit="return confirm('Remove {{ s.title }} from {{ s.user.name }}? They can pick again.')">
+            <button type="submit" class="linklike danger-link">remove</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3" class="dim">no picks yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 
   <h3>out of voting</h3>
   <table class="ban-table">

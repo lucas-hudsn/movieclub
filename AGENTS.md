@@ -13,7 +13,7 @@ uv run uvicorn app.main:app --port 8100           # dev server (port 8000 is occ
 ```
 
 - Package manager is **uv** — add deps with `uv add`, never edit `pyproject.toml` versions by hand.
-- Python **3.14**. Annotations are lazy (PEP 649): a missing import used only in a signature will *not* fail at def-time; it surfaces later as a 422/500 with `ForwardRef(...)` errors. If an endpoint suddenly treats a param as a query param, check the imports first.
+- Python **3.13** (`requires-python == "3.13.*"`, pinned in `.python-version`). Annotations are evaluated eagerly at def-time — there is no `from __future__ import annotations` — so a missing import used only in a signature usually fails loudly at import, not later at request time.
 
 ## Architecture
 
@@ -21,9 +21,9 @@ Server-rendered FastAPI + Jinja2 + HTMX. There is no SPA, no REST API to speak o
 
 - **Flow of control:** browser → router (`app/routers/`) → SQLAlchemy models (`app/models.py`) → template or redirect.
 - **Auth:** signed cookie (`movieclub_session`) via `itsdangerous`; guards live in `app/dependencies.py`. Unauthenticated requests raise `HTTPException(303, Location=/login)`, converted to redirects in `app/main.py`.
-- **Cycle lifecycle:** `submitting → ranking → closed` (`CycleStatus`). Only admins advance phases (`/admin/cycles/{id}/open-ranking|close`). Closing tallies Borda points (`app/services/scoring.py`), records winner/loser, and auto-creates next month's cycle. Evictions depend on team size (`eviction_count`): teams of ≤4 evict nobody, 5 evict the last-place submitter, 6 evict the bottom two. Teams are capped at `MAX_TEAM_SIZE` (6) members. Bans live in the `cycle_bans` table (`Cycle.banned_users`).
+- **Cycle lifecycle:** `submitting → ranking → closed` (`CycleStatus`). Team creators (or global admins) advance phases (`/admin/cycles/{id}/open-ranking|close`); `open-ranking` needs at least 2 films. Closing tallies Borda points (`app/services/scoring.py`), records winner/loser, and auto-creates next month's cycle — so the crowned cycle is never the "current" one, and the dashboard looks up the most recently closed cycle to show the winner. "Go back" from `closed` deletes that auto-created cycle plus its picks and votes, then returns the reverted month to `submitting` (not `ranking`) with its stale rankings cleared, so members whose next-month picks were deleted can pick again. A single member's pick can be removed with `/admin/cycles/{id}/submissions/{sid}/remove` (submitting only; delete its `Ranking` rows too). Evictions depend on team size (`eviction_count`): teams of ≤4 evict nobody, 5 evict the last-place submitter, 6 evict the bottom two. Teams are capped at `MAX_TEAM_SIZE` (6) members. Bans live in the `cycle_bans` table (`Cycle.banned_users`).
 - **OMDB:** all external calls go through `app/services/omdb.py`. Never call httpx elsewhere. Results are cached onto the `Submission` row at creation time.    
-- **Rankings:** one `Ranking` row per (cycle, user, submission). Ballots are only tallied when `ballot_active=True` (set when the user moves anything); abstainers keep inactive default-order rows.
+- **Rankings:** one `Ranking` row per (cycle, user, submission). A ballot is tallied only when `ballot_active=True`, which `submit-ballot` sets and moving any film clears; landing a new film on an already-submitted ballot also clears it. Abstainers keep inactive default-order rows.
 
 ## Conventions
 

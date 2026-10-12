@@ -8,9 +8,9 @@ each step is a complete stopping point. No step requires more than the last.
 - **Live at <https://movieclub.fastapicloud.dev>** on FastAPI Cloud + Supabase Postgres
 - Server-rendered FastAPI + Jinja/HTMX; auth via argon2 + signed cookie
 - **Teams**: one cycle per team per month, creator-run phases, invite-code-only joining
-- `/vote` page: members rank locked films; pending picks stay hidden until finalized
+- `/vote` page: members rank every submitted film; a ballot only counts once submitted, and abstaining keeps it out of the tally
 - Postgres in `docker-compose.yml` for local dev; migrations via Alembic
-- Next up: push the current batch of changes (`/vote`, locking, ballot polish) to FastAPI Cloud — schema unchanged, so `uv run fastapi cloud deploy` with no migration step
+- Next up: deploy the review fixes (winner banner, safer "go back", session expiry) — schema unchanged, so `uv run fastapi cloud deploy` with no migration step
 - Not done yet: backups, monitoring, CI deploys
 
 ---
