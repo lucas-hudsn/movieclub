@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import Cycle, CycleStatus, Submission, User
+from app.models import Cycle, CycleStatus, Ranking, Submission, User
 from app.services import omdb
 from app.templating import templates
 
@@ -20,8 +20,6 @@ def search_movies(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from sqlalchemy import select
-
     query = q.strip()
     if len(query) < 2:
         return templates.TemplateResponse(
@@ -142,6 +140,7 @@ def delete_submission(
             )
         raise HTTPException(status_code=400, detail="submissions are closed")
 
+    db.execute(delete(Ranking).where(Ranking.submission_id == sub.id))
     db.delete(sub)
     db.commit()
 

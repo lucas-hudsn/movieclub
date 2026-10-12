@@ -37,7 +37,16 @@ def tally(cycle: Cycle, db: Session) -> list[dict]:
         for s in subs
     ]
     # Best first; ties broken by most #1 ranks, then earliest submission.
-    results.sort(key=lambda r: (-r["points"], -r["firsts"], r["submission"].created_at))
+    # The id keeps the outcome deterministic when timestamps collide (SQLite
+    # stores CURRENT_TIMESTAMP with one-second resolution).
+    results.sort(
+        key=lambda r: (
+            -r["points"],
+            -r["firsts"],
+            r["submission"].created_at,
+            r["submission"].id,
+        )
+    )
     return results
 
 
@@ -65,7 +74,12 @@ def close_cycle(cycle: Cycle, db: Session) -> tuple[Submission | None, list[Subm
     winner = results[0]["submission"]
     ordered = sorted(
         results,
-        key=lambda r: (r["points"], r["firsts"], -r["submission"].created_at.timestamp()),
+        key=lambda r: (
+            r["points"],
+            r["firsts"],
+            -r["submission"].created_at.timestamp(),
+            -r["submission"].id,
+        ),
     )
     n_losers = min(eviction_count(cycle.team_id, db), len(ordered) - 1)
     losers = [row["submission"] for row in ordered[:n_losers]]

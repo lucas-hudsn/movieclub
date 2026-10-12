@@ -34,11 +34,10 @@ Example flow:
 
 All auth lives in `app/dependencies.py`:
 
-- `get_current_user` — reads the signed session cookie, raises 303 redirect to `/login` if missing/invalid
-- `require_admin` — additionally checks `user.is_admin`
-- `is_team_admin(user, team)` — checks if user is the team creator or a global admin
+- `get_current_user` — reads the signed session cookie, raises 303 redirect to `/login` if missing/invalid/expired
+- `is_team_admin(user, team)` — checks if the user is the team creator or a global admin; a user with no team administers nothing
 
-The session cookie (`movieclub_session`) is a signed token containing the user ID, created with `itsdangerous.URLSafeSerializer`.
+The session cookie (`movieclub_session`) is a signed token containing the user ID, created with `itsdangerous.URLSafeSerializer`. It expires after 90 days and is only marked `Secure` when the request arrived over TLS. There is no CSRF token: `SameSite=Lax` and the absence of cross-site POST forms carry that load.
 
 ### Cycle lifecycle
 
@@ -50,10 +49,23 @@ Admins can go backwards at any point. The full state machine:
 
 | From | To | Trigger |
 |------|----|---------|
-| submitting | ranking | Admin starts ranking (or skips) |
+| submitting | ranking | Admin starts ranking (needs 2+ films, or skips) |
 | ranking | submitting | Admin reopens submissions |
 | ranking | closed | Admin closes month (or skips) |
-| closed | ranking | Admin goes back |
+| closed | submitting | Admin goes back (deletes the auto-created next cycle, its picks and votes, then reopens the month for picking) |
+
+Because closing immediately creates next month, the crowned cycle is never the current
+one — the dashboard queries the most recently closed cycle to show the winner.
+
+Going back from `closed` must land in `submitting`, not `ranking`: it deletes the picks
+already made for the auto-created next month, and those members need a screen to enter a
+film on again. The reverted month's own rankings are dropped with it — they tally a month
+that no longer ended.
+
+While a month is `submitting` an admin can also remove one member's pick
+(`POST /admin/cycles/{id}/submissions/{sid}/remove`) so that member can choose again,
+without undoing the whole close. Removal deletes the film's ballot rows with it, since
+`/vote` creates default rows even during the pick phase.
 
 ### Scoring
 
@@ -61,7 +73,8 @@ Points are awarded by **Borda count** in `app/services/scoring.py`:
 
 - N films ranked 1..N
 - Position 1 gets N-1 points, position 2 gets N-2, ..., position N gets 0
-- Ties broken by: fewest first-place ranks, then earliest submission time
+- The winner is the most points, then most first-place ranks, then earliest submission (ties fall back to lowest id, since timestamps can collide)
+- For eviction the order reverses: fewest points, fewest firsts, then the latest submission takes the dishonour
 - Inactive ballots (`ballot_active=False`) are ignored — users who never interact keep default order
 
 ### Eviction
@@ -82,7 +95,7 @@ Wins are stored directly on the `User.wins` column. They are incremented:
 - Automatically when a cycle closes (winner gets +1)
 - Manually by admins via the +1/-1 buttons on the leaderboard
 
-When a cycle is reverted from closed to ranking, the winner's `wins` column is decremented.
+When a cycle is reverted from closed (back to submitting), the winner's `wins` column is decremented.
 
 ## File structure
 

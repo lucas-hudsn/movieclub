@@ -60,6 +60,31 @@ def _get_or_create_current_cycle(db: Session, team: Team) -> Cycle:
     return cycle
 
 
+def _winner_and_losers(cycle: Cycle, db: Session) -> tuple[Submission | None, list[Submission]]:
+    """Winner and evicted films for a closed cycle, recomputed from its final tally.
+
+    Closing a cycle immediately creates the next month, so the crowned cycle is
+    never the "current" one — callers pass the most recent closed cycle instead.
+    """
+    if cycle is None or cycle.winner_submission_id is None:
+        return None, []
+    winner = db.get(Submission, cycle.winner_submission_id)
+    results = tally(cycle, db)
+    if not results:
+        return winner, []
+    n_losers = min(eviction_count(cycle.team_id, db), len(results) - 1)
+    ordered_last = sorted(
+        results,
+        key=lambda r: (
+            r["points"],
+            r["firsts"],
+            -r["submission"].created_at.timestamp(),
+            -r["submission"].id,
+        ),
+    )
+    return winner, [row["submission"] for row in ordered_last[:n_losers]]
+
+
 def _leaderboard_rows(db: Session, team_id: int):
     return db.execute(
         select(User.name, User.wins)
@@ -106,15 +131,20 @@ def dashboard(
 
     winner = None
     losers = []
-    if cycle.status == CycleStatus.closed and cycle.winner_submission_id:
-        winner = db.get(Submission, cycle.winner_submission_id)
-        results_closed = tally(cycle, db)
-        n_losers = min(eviction_count(cycle.team_id, db), len(results_closed) - 1)
-        ordered_last = sorted(
-            results_closed,
-            key=lambda r: (r["points"], r["firsts"], -r["submission"].created_at.timestamp()),
-        )
-        losers = [row["submission"] for row in ordered_last[:n_losers]]
+    crowned_cycle = None
+    if cycle.status == CycleStatus.closed:
+        crowned_cycle = cycle
+    else:
+        # closing a month auto-creates the next one, so the winner lives on the
+        # most recently closed cycle rather than on the current cycle
+        crowned_cycle = db.scalars(
+            select(Cycle)
+            .where(Cycle.team_id == user.team_id, Cycle.status == CycleStatus.closed)
+            .order_by(Cycle.period.desc())
+            .limit(1)
+        ).first()
+    if crowned_cycle is not None and crowned_cycle.winner_submission_id:
+        winner, losers = _winner_and_losers(crowned_cycle, db)
 
     banned_ids = {u.id for u in cycle.banned_users}
 
@@ -140,6 +170,7 @@ def dashboard(
             "results": results,
             "winner": winner,
             "losers": losers,
+            "crowned_cycle": crowned_cycle,
             "leaderboard_rows": _leaderboard_rows(db, user.team_id),
             "CycleStatus": CycleStatus,
             "submissions_count": len(submissions),
@@ -157,6 +188,9 @@ def movie_preview(
 ):
     submission = db.get(Submission, submission_id)
     if submission is None:
+        raise HTTPException(status_code=404, detail="movie not found")
+    cycle = db.get(Cycle, submission.cycle_id)
+    if cycle is None or cycle.team_id != user.team_id:
         raise HTTPException(status_code=404, detail="movie not found")
     return templates.TemplateResponse(
         request=request,
@@ -209,6 +243,39 @@ def reopen_submissions(
     cycle.status = CycleStatus.submitting
     db.commit()
     return RedirectResponse("/", status_code=303)
+
+
+@router.post("/admin/cycles/{cycle_id}/submissions/{submission_id}/remove")
+def admin_remove_submission(
+    cycle_id: int,
+    submission_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Remove one member's pick so they can choose again.
+
+    The blunt alternative is going back from a closed month, which also deletes
+    every pick already made for the next month. Restricted to the pick phase: a
+    film removed mid-ranking would leave live ballots pointing at a dead row.
+    """
+    cycle = db.get(Cycle, cycle_id)
+    if cycle is None or user.team_id != cycle.team_id:
+        raise HTTPException(status_code=404, detail="month not found")
+    if not is_team_admin(user, db.get(Team, cycle.team_id)):
+        raise HTTPException(status_code=403, detail="only the team creator can remove a pick")
+    if cycle.status != CycleStatus.submitting:
+        raise HTTPException(
+            status_code=400, detail="picks can only be removed while submissions are open"
+        )
+
+    submission = db.get(Submission, submission_id)
+    if submission is None or submission.cycle_id != cycle_id:
+        raise HTTPException(status_code=404, detail="pick not found")
+
+    db.execute(delete(Ranking).where(Ranking.submission_id == submission.id))
+    db.delete(submission)
+    db.commit()
+    return RedirectResponse("/admin/actions", status_code=303)
 
 
 @router.post("/admin/cycles/{cycle_id}/skip")
@@ -275,11 +342,19 @@ def back(
                     .where(User.id == winner_sub.user_id)
                     .values(wins=User.wins - 1)
                 )
+        # the next cycle was auto-created by closing this one: undo it completely.
+        # Deleting the cycle alone would null out its submissions' cycle_id (NOT NULL).
+        db.execute(delete(Ranking).where(Ranking.cycle_id == next_cycle.id))
+        db.execute(delete(Submission).where(Submission.cycle_id == next_cycle.id))
         db.execute(delete(cycle_bans).where(cycle_bans.c.cycle_id == next_cycle.id))
         db.delete(next_cycle)
+        # The close is undone, so the month never finished: hand it back in the
+        # pick phase. Its votes tallied a month that no longer ended, and people
+        # whose next-month picks were just deleted need somewhere to pick again.
+        db.execute(delete(Ranking).where(Ranking.cycle_id == cycle.id))
         cycle.winner_submission_id = None
         cycle.loser_submission_id = None
-        cycle.status = CycleStatus.ranking
+        cycle.status = CycleStatus.submitting
         db.commit()
         return RedirectResponse("/", status_code=303)
 
@@ -338,6 +413,14 @@ def admin_actions(
     banned_ids_by_cycle = {
         c.id: {u.id for u in c.banned_users} for c in cycles
     }
+    submissions_by_cycle: dict[int, list[Submission]] = {c.id: [] for c in cycles}
+    if submissions_by_cycle:
+        for sub in db.scalars(
+            select(Submission)
+            .where(Submission.cycle_id.in_(submissions_by_cycle))
+            .order_by(Submission.created_at)
+        ):
+            submissions_by_cycle[sub.cycle_id].append(sub)
     admin_leaderboard = _admin_leaderboard(db, team.id)
 
     return templates.TemplateResponse(
@@ -349,6 +432,7 @@ def admin_actions(
             "cycles": cycles,
             "members": members,
             "banned_ids_by_cycle": banned_ids_by_cycle,
+            "submissions_by_cycle": submissions_by_cycle,
             "admin_leaderboard": admin_leaderboard,
             "CycleStatus": CycleStatus,
         },
@@ -396,6 +480,8 @@ def adjust_wins(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if user.team_id is None:
+        raise HTTPException(status_code=403, detail="admins only")
     team = db.get(Team, user.team_id)
     if not is_team_admin(user, team):
         raise HTTPException(status_code=403, detail="admins only")

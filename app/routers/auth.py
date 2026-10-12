@@ -12,6 +12,21 @@ from app.templating import templates
 router = APIRouter()
 
 
+def _cookie_kwargs(request: Request) -> dict:
+    """Only mark the session cookie Secure when the request actually arrived over TLS.
+
+    Local dev runs on plain http://localhost, where a Secure cookie would never be
+    sent; production terminates TLS at the proxy and forwards
+    ``X-Forwarded-Proto: https``.
+    """
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    return {
+        "httponly": True,
+        "samesite": "lax",
+        "secure": proto.split(",")[0].strip().lower() == "https",
+    }
+
+
 @router.get("/register")
 def register_form(request: Request):
     return templates.TemplateResponse(request=request, name="register.html", context={})
@@ -50,7 +65,9 @@ def register(
     db.commit()
 
     response = RedirectResponse("/", status_code=303)
-    response.set_cookie(COOKIE_NAME, create_session_token(user.id), httponly=True, samesite="lax")
+    response.set_cookie(
+        COOKIE_NAME, create_session_token(user.id), **_cookie_kwargs(request)
+    )
     return response
 
 
@@ -74,7 +91,9 @@ def login(
             context={"error": "invalid credentials."},
         )
     response = RedirectResponse("/", status_code=303)
-    response.set_cookie(COOKIE_NAME, create_session_token(user.id), httponly=True, samesite="lax")
+    response.set_cookie(
+        COOKIE_NAME, create_session_token(user.id), **_cookie_kwargs(request)
+    )
     return response
 
 

@@ -35,7 +35,8 @@ All routes are defined in `app/routers/`. The app returns HTML (full pages or HT
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/` | Dashboard — current cycle, submissions, leaderboard |
+| GET | `/` | Dashboard — current cycle, submissions, leaderboard, and the last crowned winner |
+| GET | `/partials/preview/{submission_id}` | HTMX: preview a submission (scoped to the viewer's team) |
 | GET | `/admin/actions` | Admin control panel (all cycles, leaderboard, win adjustment) |
 | GET | `/leaderboard` | Public all-time leaderboard |
 
@@ -47,7 +48,8 @@ All routes are defined in `app/routers/`. The app returns HTML (full pages or HT
 | POST | `/admin/cycles/{id}/reopen-submissions` | Reopen submissions (clears all votes) |
 | POST | `/admin/cycles/{id}/close` | Close month, crown winner |
 | POST | `/admin/cycles/{id}/skip` | Skip to next stage |
-| POST | `/admin/cycles/{id}/back` | Revert to previous stage |
+| POST | `/admin/cycles/{id}/back` | Revert to previous stage (from closed: deletes the auto-created next cycle and its picks, then reopens submissions) |
+| POST | `/admin/cycles/{id}/submissions/{sid}/remove` | Remove one member's pick so they can choose again (submitting phase only) |
 
 ### Admin ban & win controls
 

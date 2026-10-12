@@ -47,7 +47,7 @@ class User(Base):
     team_id: Mapped[int | None] = mapped_column(
         ForeignKey("teams.id", use_alter=True), nullable=True
     )
-    created_at: Mapped["datetime"] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     submissions: Mapped[list["Submission"]] = relationship(back_populates="user")
     team: Mapped["Team"] = relationship(foreign_keys=[team_id])
@@ -63,7 +63,7 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(80))
     invite_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    created_at: Mapped["datetime"] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     members: Mapped[list[User]] = relationship(foreign_keys="User.team_id", viewonly=True)
 
@@ -108,7 +108,7 @@ class Submission(Base):
     year: Mapped[str] = mapped_column(String(10))
     poster_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     plot: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped["datetime"] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cycle: Mapped[Cycle] = relationship(back_populates="submissions", foreign_keys=[cycle_id])
     user: Mapped[User] = relationship(back_populates="submissions")

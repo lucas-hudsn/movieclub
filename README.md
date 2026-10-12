@@ -10,11 +10,11 @@ on the bench.
 
 ## How a cycle works
 
-1. **SUBMITTING** — each member picks one movie (searched live against [OMDB](https://www.omdbapi.com/)). One pick per person, no duplicate movies. An admin must **lock submissions** (requires the minimum submissions: min of 4 and team size) before ranking can start.
-2. **RANKING** — an admin starts ranking after locking. Every member orders all locked films best → worst with ▲▼ controls on the `/vote` page. Points are awarded by **Borda count**: position 1 of N films gets `N−1` points, last gets `0`. Members can abstain (inactive ballots aren't tallied). Admins can **reopen submissions** to return to the submitting phase (clears all votes), or **go back** from a closed cycle to reopen it for ranking.
-3. **CLOSED** — the film with the most points wins; the film with the fewest points sends its submitter to the bench: they can still watch and rank next month, but cannot submit. A new cycle starts automatically.
+1. **SUBMITTING** — each member picks one movie (searched live against [OMDB](https://www.omdbapi.com/)). One pick per person, no duplicate movies. An admin **starts ranking** once there are at least 2 films (admins can also skip straight ahead, go back, or **remove a single pick** from the admin actions page so that member can choose again).
+2. **RANKING** — every member orders the films best → worst with ▲▼ controls on the `/vote` page. Points are awarded by **Borda count**: position 1 of N films gets `N−1` points, last gets `0`. Members can abstain (inactive ballots aren't tallied). Admins can **reopen submissions** to return to the submitting phase (clears all votes), or **go back** from a closed cycle to undo the close.
+3. **CLOSED** — the film with the most points wins; the film with the fewest points sends its submitter to the bench: they can still watch and rank next month, but cannot submit. A new cycle starts automatically, and the crowned month's winner stays on the dashboard until the next one is closed. Admins can **go back** from here to undo the close: this deletes the auto-created next month and any picks already made for it, and reopens the crowned month for submissions so those picks can be made again.
 
-**Admin shortcuts:** at any point an admin can **skip to the next stage** (force-open ranking without the minimum-submission gate, or force-close and tally even with partial voting) and **go back** (revert ranking → submitting, or closed → ranking). Useful when members are lagging or a mistake was made.
+**Admin shortcuts:** at any point an admin can **skip to the next stage** (force-open ranking even with fewer than 2 films, or force-close and tally even with partial voting) and **go back** (revert ranking → submitting, or closed → submitting). Useful when members are lagging or a mistake was made.
 
 An all-time **leaderboard** tracks wins per member. Admins can manually adjust win counts with +1/-1 buttons on the admin actions page.
 

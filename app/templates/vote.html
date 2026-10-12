@@ -24,9 +24,6 @@
   {% elif locked_count == 0 %}
     <p class="dim">nothing to vote on yet.</p>
   {% else %}
-    {% if pending_count > 0 %}
-    <p class="dim">{{ pending_count }} pick{{ 's' if pending_count != 1 }} still pending.</p>
-    {% endif %}
     <p class="dim">best to worst. #1 gets the most points. move with &#9650;/&#9660;.</p>
     {% include "partials/ranking.html" %}
     <form hx-post="/cycles/{{ cycle.id }}/abstain" hx-target="#ballot">
