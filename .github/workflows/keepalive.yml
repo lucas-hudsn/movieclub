@@ -1,0 +1,32 @@
+name: Keep Supabase awake
+
+# Free-tier Supabase projects pause after 7 days of low database activity
+# (https://supabase.com/docs/guides/platform/project-pausing). One request a day
+# to /healthz runs `SELECT 1` against the database, which Supabase counts as
+# activity, so this keeps the project from pausing — and a failed run is also an
+# early warning that the database is unreachable.
+#
+# Runs in GitHub's cloud, not on anyone's machine, so there is no launchd job or
+# daemon to babysit. Trigger it by hand from the Actions tab with "Run workflow".
+
+on:
+  schedule:
+    # 06:17 UTC daily. Off the hour so we don't compete for GitHub's runners at
+    # the top of the hour, when scheduled jobs queue up.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /healthz (touches the Supabase database)
+        run: |
+          set -euo pipefail
+          body="$(curl --fail --silent --show-error \
+            --retry 3 --retry-delay 10 --max-time 45 \
+            https://movieclub.fastapicloud.dev/healthz)"
+          echo "$body"

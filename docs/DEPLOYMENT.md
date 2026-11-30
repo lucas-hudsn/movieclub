@@ -54,8 +54,40 @@ Because FastAPI Cloud runs old and new code side by side during rolling deploys:
 
 ## Health checks
 
-The app does not expose a health endpoint; FastAPI Cloud reports deploy health in its
-dashboard, and Supabase provides database health in its own.
+`GET /healthz` is an unauthenticated probe that also pings the database:
+
+```bash
+curl -i https://movieclub.fastapicloud.dev/healthz
+```
+
+- `200 {"status":"ok","database":"reachable"}` — app and database both fine.
+- `503 {"status":"unavailable","database":"unreachable","detail":"..."}` — the app is
+  running but its database is not. `detail` carries the driver error, which names the
+  real cause (a revoked password, a paused/deleted Supabase project, a bad host).
+
+Reach for this first whenever a page 500s: it separates "database is gone" from "code
+is broken" in one request. Note that the app otherwise only fails on the *first page
+that queries* — `/login` renders without touching the database, so an unreachable
+database looks like a login bug when it is not.
+
+FastAPI Cloud reports deploy health in its dashboard, and Supabase provides database health in its own.
+
+## Keeping the free Supabase project awake
+
+Free-plan Supabase projects are paused after 7 days of low database activity, which
+shows up here as a 503 from `/healthz` and a 500 on every page that queries (for
+example `POST /login`). Pausing is only reversible from the Supabase Dashboard
+(**Resume project**) — a request to a paused project does not wake it — so the goal
+is to keep it from pausing in the first place.
+
+Supabase counts “a few user requests to the database each day” as enough activity.
+[`.github/workflows/keepalive.yml`](../.github/workflows/keepalive.yml) runs one such
+request daily, calling `/healthz` (which runs `SELECT 1`). It runs in GitHub's cloud,
+so there is no launchd job or daemon on any machine, and a failing run doubles as an
+outage alert.
+
+This only works while the app is deployed — `/healthz` must exist in production for
+the daily ping to reach the database.
 
 ## Useful commands
 
